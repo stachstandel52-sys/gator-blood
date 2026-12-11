@@ -68,7 +68,12 @@
   $('retry').onclick = () => location.reload();
 
   let entered = false;
-  sb.auth.onAuthStateChange((ev, session) => { if (session) setTimeout(() => enter(session), 0); });
+  // Une seule session par navigateur : si un autre onglet se connecte avec un autre compte
+  // (ou se déconnecte), on recharge pour ne jamais afficher un compte avec la session d'un autre.
+  sb.auth.onAuthStateChange((ev, session) => {
+    if (entered && S.email && (!session || (session.user.email || '').toLowerCase() !== S.email)) { location.reload(); return; }
+    if (session) setTimeout(() => enter(session), 0);
+  });
   sb.auth.getSession().then(({ data }) => { if (data.session) enter(data.session); else show('v-login'); });
 
   async function enter(session) {
