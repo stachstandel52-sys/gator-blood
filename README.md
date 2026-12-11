@@ -2,7 +2,7 @@
 
 App web (mobile et ordinateur) pour suivre la bankroll de Gator Blood room par room, et son coaching.
 
-- **Lien :** https://stachstandel52-sys.github.io/gator-blood/ (connexion par lien email, sans mot de passe).
+- **Lien :** https://stachstandel52-sys.github.io/gator-blood/ (interface en anglais ; connexion email + mot de passe, ou lien email la première fois puis mot de passe à définir dans Account).
 - **Joueur :** ajoute ses rooms, ses dépôts et retraits, et fait son relevé du soir (solde de chaque room).
 - **Coach :** consulte bankroll, graphique, historique ; crée les leaks, saisit la mesure de chaque semaine, publie des reviews de mains. Ajoute les joueurs dans l’onglet Joueurs.
 

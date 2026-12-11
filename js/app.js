@@ -1,8 +1,9 @@
-// Gator Blood : bankroll par room (saisie du joueur) + coaching (leaks, reviews, trainers) suivi par le coach.
+// Gator Blood: bankroll per room (entered by the player) + coaching (leaks, reviews, trainers) run by the coach.
 (() => {
   const $ = id => document.getElementById(id);
   const C = window.APP_CONFIG;
   const COACH = C.coachEmail.toLowerCase();
+  const LOC = 'en-GB';
   const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey);
 
   const S = { email: '', role: '', players: [], pe: '', rooms: [], tx: [], snaps: [], leaks: [], scores: [], reviews: [], trainers: [], cur: '', range: '90', charts: {} };
@@ -15,34 +16,53 @@
   const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return iso(d); };
   const monday = s => { const d = parseDay(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
-  const fDay = s => parseDay(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-  const fDayLong = s => parseDay(s).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const fDay = s => parseDay(s).toLocaleDateString(LOC, { day: 'numeric', month: 'short' });
+  const fDayLong = s => parseDay(s).toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const fmts = {};
   const money = (v, cur, sign) => {
     const dec = Math.abs(Math.round(v * 100)) % 100 ? 2 : 0, k = cur + (sign ? '+' : '') + dec;
-    fmts[k] = fmts[k] || new Intl.NumberFormat('fr-FR', { style: 'currency', currency: cur, maximumFractionDigits: dec, minimumFractionDigits: dec, signDisplay: sign ? 'exceptZero' : 'auto' });
+    fmts[k] = fmts[k] || new Intl.NumberFormat(LOC, { style: 'currency', currency: cur, maximumFractionDigits: dec, minimumFractionDigits: dec, signDisplay: sign ? 'exceptZero' : 'auto' });
     return fmts[k].format(v);
   };
-  const num = v => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+  const num = v => Number(v).toLocaleString(LOC, { maximumFractionDigits: 2 });
   const cls = v => v > 0.004 ? 'pos' : v < -0.004 ? 'neg' : '';
   let toastT;
   const toast = (t, err) => { const el = $('toast'); el.textContent = t; el.className = 'toast on' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => el.className = 'toast', 2600); };
-  const fail = e => { toast('Erreur : ' + (e.message || e), true); console.error(e); };
+  const fail = e => { toast('Error: ' + (e.message || e), true); console.error(e); };
   const isCoach = () => S.role === 'coach';
   // Couleur réelle d'une variable CSS (gère light-dark()).
   const probe = document.createElement('span'); probe.hidden = true; document.body.appendChild(probe);
   const color = v => { probe.style.color = `var(${v})`; probe.hidden = false; const c = getComputedStyle(probe).color; probe.hidden = true; return c; };
 
   // ---------- connexion ----------
-  const views = ['v-login', 'v-denied', 'v-home', 'v-entry', 'v-money', 'v-rooms', 'v-coach', 'v-players'];
+  const views = ['v-login', 'v-denied', 'v-home', 'v-entry', 'v-money', 'v-rooms', 'v-coach', 'v-players', 'v-account'];
   const show = id => views.forEach(v => $(v).hidden = v !== id);
 
+  const loginMsg = (t, c) => { const m = $('loginMsg'); m.hidden = false; m.className = 'msg' + (c ? ' ' + c : ''); m.textContent = t; };
   $('f-login').addEventListener('submit', async e => {
     e.preventDefault();
-    const m = $('loginMsg'); m.hidden = false; m.className = 'msg'; m.textContent = 'Envoi du lien…';
-    const { error } = await sb.auth.signInWithOtp({ email: $('mail').value.trim().toLowerCase(), options: { emailRedirectTo: location.origin + location.pathname } });
-    if (error) { m.className = 'msg err'; m.textContent = 'Erreur : ' + error.message; return; }
-    m.className = 'msg ok'; m.textContent = 'Lien envoyé. Ouvre ton email et clique dessus : tu reviens ici connecté (pense aux spams).';
+    const email = $('mail').value.trim().toLowerCase(), password = $('pass').value;
+    if (!password) return sendLink();
+    loginMsg('Signing in…');
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) loginMsg(/invalid/i.test(error.message) ? 'Wrong email or password. No password yet? Use the sign-in link below.' : 'Error: ' + error.message, 'err');
+  });
+  $('magic').onclick = sendLink;
+  async function sendLink() {
+    const email = $('mail').value.trim().toLowerCase();
+    if (!$('mail').checkValidity() || !email) { loginMsg('Enter your email first.', 'err'); $('mail').focus(); return; }
+    loginMsg('Sending the link…');
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+    if (error) return loginMsg('Error: ' + error.message, 'err');
+    loginMsg('Link sent. Open your email and click it: you will come back here signed in (check your spam folder).', 'ok');
+  }
+  $('f-pass').addEventListener('submit', async e => {
+    e.preventDefault();
+    const m = $('passMsg'); m.hidden = false;
+    if ($('newPass').value !== $('newPass2').value) { m.className = 'msg err'; m.textContent = 'The two passwords do not match.'; return; }
+    const { error } = await sb.auth.updateUser({ password: $('newPass').value });
+    if (error) { m.className = 'msg err'; m.textContent = 'Error: ' + error.message; return; }
+    e.target.reset(); m.className = 'msg ok'; m.textContent = 'Password saved. Next time, sign in with your email and this password.';
   });
   $('logout').onclick = async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); };
   $('retry').onclick = () => location.reload();
@@ -55,7 +75,7 @@
     if (entered) return; entered = true;
     S.email = (session.user.email || '').toLowerCase();
     if (location.hash.includes('access_token')) history.replaceState(null, '', location.pathname);
-    $('logout').hidden = false;
+    $('logout').hidden = false; $('acctLink').hidden = false; $('acctMail').textContent = 'Signed in as ' + S.email;
     try {
       const { data, error } = await sb.from('gb_players').select('*').order('created_at');
       if (error) throw error;
@@ -65,7 +85,7 @@
       S.role = 'coach';
       const saved = localStorage.getItem('gb:pe');
       S.pe = (S.players.find(p => p.email === saved) || S.players[0] || {}).email || '';
-      $('who').textContent = 'Espace coach';
+      $('who').textContent = 'Coach view';
       renderPlayerSel();
     } else {
       const me = S.players.find(p => p.email === S.email);
@@ -85,7 +105,7 @@
     sel.hidden = S.players.length < 2;
     sel.innerHTML = S.players.map(p => `<option value="${esc(p.email)}"${p.email === S.pe ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
     const p = S.players.find(p => p.email === S.pe);
-    $('who').textContent = 'Espace coach' + (p ? ' · ' + p.name : '');
+    $('who').textContent = 'Coach view' + (p ? ' · ' + p.name : '');
   }
   $('playerSel').onchange = async e => { S.pe = e.target.value; localStorage.setItem('gb:pe', S.pe); renderPlayerSel(); await load(); route(); };
 
@@ -99,8 +119,8 @@
     players: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18 14.5a6.5 6.5 0 013.5 5.5"/>'
   };
   const TABS = {
-    player: [['home', 'Bankroll'], ['entry', 'Relevé'], ['money', 'Dépôts'], ['coach', 'Coaching'], ['rooms', 'Rooms']],
-    coach: [['home', 'Bankroll'], ['money', 'Dépôts'], ['coach', 'Coaching'], ['players', 'Joueurs']]
+    player: [['home', 'Bankroll'], ['entry', 'Check-in'], ['money', 'Deposits'], ['coach', 'Coaching'], ['rooms', 'Rooms']],
+    coach: [['home', 'Bankroll'], ['money', 'Deposits'], ['coach', 'Coaching'], ['players', 'Players']]
   };
   function buildTabs() {
     $('tabs').innerHTML = TABS[S.role].map(([k, l]) => `<a href="#/${k}" data-k="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>${l}</a>`).join('');
@@ -109,11 +129,11 @@
   window.addEventListener('hashchange', () => { if (S.role) route(); });
   function route() {
     let k = (location.hash.match(/^#\/(\w+)/) || [])[1];
-    if (!TABS[S.role].some(t => t[0] === k)) k = 'home';
-    if (!S.pe && isCoach() && k !== 'players') k = 'players';
+    if (k !== 'account' && !TABS[S.role].some(t => t[0] === k)) k = 'home';
+    if (!S.pe && isCoach() && k !== 'players' && k !== 'account') k = 'players';
     document.querySelectorAll('#tabs a').forEach(a => a.dataset.k === k ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     show('v-' + k);
-    ({ home: renderHome, entry: renderEntry, money: renderMoney, rooms: renderRooms, coach: renderCoach, players: renderPlayers })[k]();
+    ({ home: renderHome, entry: renderEntry, money: renderMoney, rooms: renderRooms, coach: renderCoach, players: renderPlayers, account: () => { $('passMsg').hidden = true; } })[k]();
     window.scrollTo(0, 0);
   }
 
@@ -177,7 +197,7 @@
   // ---------- Bankroll ----------
   function renderHome() {
     const p = S.players.find(p => p.email === S.pe);
-    $('homeTitle').textContent = isCoach() ? 'Bankroll de ' + (p ? p.name : '') : 'Ma bankroll';
+    $('homeTitle').textContent = isCoach() ? (p ? p.name + '’s bankroll' : 'Bankroll') : 'My bankroll';
     const active = S.rooms.filter(r => !r.archived);
     $('onboard').hidden = isCoach() || S.rooms.length > 0;
     const curs = currencies();
@@ -186,8 +206,8 @@
     const rooms = S.rooms.filter(r => r.currency === S.cur);
     const sr = series(S.cur), n = sr.days.length;
     const lastSnap = S.snaps.filter(s => rooms.some(r => r.id === s.room_id)).map(s => s.day).sort().pop();
-    $('homeSub').textContent = !S.rooms.length ? (isCoach() ? 'Le joueur n’a pas encore ajouté de rooms.' : '')
-      : `${active.length} room${active.length > 1 ? 's' : ''} · ` + (lastSnap ? 'dernier relevé le ' + fDayLong(lastSnap) : 'aucun relevé pour l’instant');
+    $('homeSub').textContent = !S.rooms.length ? (isCoach() ? 'The player has not added any rooms yet.' : '')
+      : `${active.length} room${active.length > 1 ? 's' : ''} · ` + (lastSnap ? 'last check-in ' + fDayLong(lastSnap) : 'no check-in yet');
 
     // chiffres clés
     if (n) {
@@ -195,39 +215,39 @@
       const i7 = Math.max(0, n - 8), r7 = res - (sr.bal[i7] - sr.net[i7]);
       const i30 = Math.max(0, n - 31), r30 = res - (sr.bal[i30] - sr.net[i30]);
       $('kpis').innerHTML = `
-        <div class="kpi hero"><span>Bankroll actuelle</span><strong>${money(bal, S.cur)}</strong><small>toutes rooms ${S.cur}</small></div>
-        <div class="kpi"><span>Résultat total</span><strong class="${cls(res)}">${money(res, S.cur, 1)}</strong><small>bankroll − net déposé</small></div>
-        <div class="kpi"><span>7 derniers jours</span><strong class="${cls(r7)}">${money(r7, S.cur, 1)}</strong><small>30 j : <b class="${cls(r30)}">${money(r30, S.cur, 1)}</b></small></div>
-        <div class="kpi"><span>Net déposé</span><strong>${money(net, S.cur)}</strong><small>dépôts − retraits</small></div>`;
+        <div class="kpi hero"><span>Current bankroll</span><strong>${money(bal, S.cur)}</strong><small>all ${S.cur} rooms</small></div>
+        <div class="kpi"><span>Total profit</span><strong class="${cls(res)}">${money(res, S.cur, 1)}</strong><small>bankroll − net deposited</small></div>
+        <div class="kpi"><span>Last 7 days</span><strong class="${cls(r7)}">${money(r7, S.cur, 1)}</strong><small>30 days: <b class="${cls(r30)}">${money(r30, S.cur, 1)}</b></small></div>
+        <div class="kpi"><span>Net deposited</span><strong>${money(net, S.cur)}</strong><small>deposits − withdrawals</small></div>`;
     } else $('kpis').innerHTML = '';
 
     // graphique
-    $('rangeSel').innerHTML = [['30', '30 j'], ['90', '90 j'], ['all', 'Tout']].map(([k, l]) => `<button type="button" data-r="${k}" aria-pressed="${S.range === k}">${l}</button>`).join('');
+    $('rangeSel').innerHTML = [['30', '30 d'], ['90', '90 d'], ['all', 'All']].map(([k, l]) => `<button type="button" data-r="${k}" aria-pressed="${S.range === k}">${l}</button>`).join('');
     $('chartEmpty').hidden = n > 0; $('chartBox').querySelector('.chart').hidden = !n;
     if (n) {
       const from = S.range === 'all' ? 0 : Math.max(0, n - +S.range);
       drawLine('brChart', sr.days.slice(from), [
         { label: 'Bankroll', data: sr.bal.slice(from), c: '--accent', fill: true },
-        { label: 'Net déposé', data: sr.net.slice(from), c: '--mute', dash: true, stepped: true }
+        { label: 'Net deposited', data: sr.net.slice(from), c: '--mute', dash: true, stepped: true }
       ], v => money(v, S.cur));
     }
 
     // tableau par room
     let tot = { bal: 0, net: 0, res: 0 };
     const rows = rooms.map(r => { const s = roomStats(r); if (!r.archived || s.bal) { tot.bal += s.bal; tot.net += s.net; tot.res += s.res; }
-      return `<tr class="${r.archived ? 'muted' : ''}"><td>${esc(r.name)}${r.archived ? ' <span class="badge">archivée</span>' : ''}</td><td>${money(s.bal, S.cur)}</td><td>${money(s.net, S.cur)}</td><td class="${cls(s.res)}">${money(s.res, S.cur, 1)}</td><td class="${s.last ? '' : 'na'}">${s.last ? fDay(s.last) : '–'}</td></tr>`; }).join('');
-    $('roomTable').innerHTML = rooms.length ? `<thead><tr><th>Room</th><th>Solde</th><th>Net déposé</th><th>Résultat</th><th>Relevé</th></tr></thead><tbody>${rows}</tbody>
+      return `<tr class="${r.archived ? 'muted' : ''}"><td>${esc(r.name)}${r.archived ? ' <span class="badge">archived</span>' : ''}</td><td>${money(s.bal, S.cur)}</td><td>${money(s.net, S.cur)}</td><td class="${cls(s.res)}">${money(s.res, S.cur, 1)}</td><td class="${s.last ? '' : 'na'}">${s.last ? fDay(s.last) : '–'}</td></tr>`; }).join('');
+    $('roomTable').innerHTML = rooms.length ? `<thead><tr><th>Room</th><th>Balance</th><th>Net deposited</th><th>Profit</th><th>Check-in</th></tr></thead><tbody>${rows}</tbody>
       <tfoot><tr><td>Total</td><td>${money(tot.bal, S.cur)}</td><td>${money(tot.net, S.cur)}</td><td class="${cls(tot.res)}">${money(tot.res, S.cur, 1)}</td><td></td></tr></tfoot>`
-      : `<tbody><tr><td class="na">Aucune room.</td></tr></tbody>`;
+      : `<tbody><tr><td class="na">No rooms yet.</td></tr></tbody>`;
 
     // historique des relevés (30 jours)
     const since = addDays(today(), -30), ids = new Set(rooms.map(r => r.id));
     const byDay = {}; S.snaps.filter(s => ids.has(s.room_id) && s.day >= since).forEach(s => (byDay[s.day] = byDay[s.day] || {})[s.room_id] = s);
     const hdays = Object.keys(byDay).sort().reverse(), hr = rooms.filter(r => !r.archived || hdays.some(d => byDay[d][r.id]));
-    $('histTable').innerHTML = hdays.length ? `<thead><tr><th>Jour</th>${hr.map(r => `<th>${esc(r.name)}</th>`).join('')}<th>Bankroll</th><th>Jour ±</th></tr></thead><tbody>` +
+    $('histTable').innerHTML = hdays.length ? `<thead><tr><th>Day</th>${hr.map(r => `<th>${esc(r.name)}</th>`).join('')}<th>Bankroll</th><th>Day ±</th></tr></thead><tbody>` +
       hdays.map(d => { const i = sr.days.indexOf(d), res = sr.bal[i] - sr.net[i], prev = i > 0 ? sr.bal[i - 1] - sr.net[i - 1] : 0, note = Object.values(byDay[d]).map(s => s.note).find(Boolean);
         return `<tr><td title="${esc(note || '')}">${fDay(d)}${note ? ' ✎' : ''}</td>${hr.map(r => byDay[d][r.id] ? `<td>${money(+byDay[d][r.id].balance, S.cur)}</td>` : '<td class="na">–</td>').join('')}<td><b>${money(sr.bal[i], S.cur)}</b></td><td class="${cls(res - prev)}">${money(res - prev, S.cur, 1)}</td></tr>`; }).join('') + '</tbody>'
-      : '<tbody><tr><td class="na">Aucun relevé sur les 30 derniers jours.</td></tr></tbody>';
+      : '<tbody><tr><td class="na">No check-in in the last 30 days.</td></tr></tbody>';
   }
   $('curSel').onclick = e => { const b = e.target.closest('button'); if (b) { S.cur = b.dataset.c; renderHome(); } };
   $('rangeSel').onclick = e => { const b = e.target.closest('button'); if (b) { S.range = b.dataset.r; renderHome(); } };
@@ -253,20 +273,20 @@
     e.preventDefault();
     const name = f.name.value.trim(); if (!name) return;
     const { error } = await sb.from('gb_rooms').insert({ name, currency: f.currency.value });
-    if (error) return fail(error.code === '23505' ? { message: 'cette room existe déjà' } : error);
-    f.reset(); toast('Room ajoutée'); await load(); route();
+    if (error) return fail(error.code === '23505' ? { message: 'this room already exists' } : error);
+    f.reset(); toast('Room added'); await load(); route();
   }));
   function renderRooms() {
-    $('roomList').innerHTML = S.rooms.length ? S.rooms.map(r => `<li class="${r.archived ? 'arch' : ''}" data-id="${r.id}"><div><strong>${esc(r.name)}</strong> <span class="badge">${r.currency}</span>${r.archived ? ' <span class="badge">archivée</span>' : ''}</div>
-      <div class="acts"><button class="sm" data-a="rename">Renommer</button><button class="sm" data-a="arch">${r.archived ? 'Réactiver' : 'Archiver'}</button><button class="sm danger" data-a="del">Supprimer</button></div></li>`).join('')
-      : '<li class="empty">Aucune room. Ajoute la première ci-dessus.</li>';
+    $('roomList').innerHTML = S.rooms.length ? S.rooms.map(r => `<li class="${r.archived ? 'arch' : ''}" data-id="${r.id}"><div><strong>${esc(r.name)}</strong> <span class="badge">${r.currency}</span>${r.archived ? ' <span class="badge">archived</span>' : ''}</div>
+      <div class="acts"><button class="sm" data-a="rename">Rename</button><button class="sm" data-a="arch">${r.archived ? 'Restore' : 'Archive'}</button><button class="sm danger" data-a="del">Delete</button></div></li>`).join('')
+      : '<li class="empty">No rooms yet. Add the first one above.</li>';
   }
   $('roomList').onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
     const r = roomById(b.closest('li').dataset.id); let res;
-    if (b.dataset.a === 'rename') { const n = prompt('Nouveau nom de la room', r.name); if (!n || !n.trim()) return; res = await sb.from('gb_rooms').update({ name: n.trim() }).eq('id', r.id); }
+    if (b.dataset.a === 'rename') { const n = prompt('New room name', r.name); if (!n || !n.trim()) return; res = await sb.from('gb_rooms').update({ name: n.trim() }).eq('id', r.id); }
     if (b.dataset.a === 'arch') res = await sb.from('gb_rooms').update({ archived: !r.archived }).eq('id', r.id);
-    if (b.dataset.a === 'del') { if (!confirm(`Supprimer ${r.name} et tout son historique (relevés, dépôts) ? Pour garder l’historique, archive-la plutôt.`)) return; res = await sb.from('gb_rooms').delete().eq('id', r.id); }
+    if (b.dataset.a === 'del') { if (!confirm(`Delete ${r.name} and all its history (check-ins, deposits)? To keep the history, archive it instead.`)) return; res = await sb.from('gb_rooms').delete().eq('id', r.id); }
     if (res.error) return fail(res.error);
     await load(); renderRooms();
   };
@@ -280,12 +300,12 @@
   }
   function fillEntry() {
     const day = $('entryDay').value || today(), rooms = S.rooms.filter(r => !r.archived);
-    if (!rooms.length) { $('entryRooms').innerHTML = '<p class="sub">Ajoute d’abord tes rooms (onglet Rooms).</p>'; return; }
+    if (!rooms.length) { $('entryRooms').innerHTML = '<p class="sub">Add your rooms first (Rooms tab).</p>'; return; }
     $('entryRooms').innerHTML = rooms.map(r => {
       const mine = S.snaps.find(s => s.room_id === r.id && s.day === day);
       const prev = S.snaps.filter(s => s.room_id === r.id && s.day < day).pop();
-      return `<div class="er"><div><strong>${esc(r.name)}</strong><small>${prev ? 'Précédent : ' + money(+prev.balance, r.currency) + ' le ' + fDay(prev.day) : 'Premier relevé'}</small></div>
-        <input type="number" min="0" step="0.01" inputmode="decimal" data-room="${r.id}" aria-label="Solde ${esc(r.name)} en ${r.currency}" placeholder="${r.currency}" value="${mine ? +mine.balance : ''}"></div>`;
+      return `<div class="er"><div><strong>${esc(r.name)}</strong><small>${prev ? 'Previous: ' + money(+prev.balance, r.currency) + ' on ' + fDay(prev.day) : 'First check-in'}</small></div>
+        <input type="number" min="0" step="0.01" inputmode="decimal" data-room="${r.id}" aria-label="${esc(r.name)} balance in ${r.currency}" placeholder="${r.currency}" value="${mine ? +mine.balance : ''}"></div>`;
     }).join('');
     const note = S.snaps.find(s => s.day === day && s.note); $('entryNote').value = note ? note.note : '';
   }
@@ -294,14 +314,14 @@
     const day = $('entryDay').value, note = $('entryNote').value.trim() || null;
     const rows = [...$('entryRooms').querySelectorAll('input[data-room]')].filter(i => i.value !== '').map(i => ({ room_id: i.dataset.room, day, balance: +i.value, note }));
     const m = $('entryMsg'); m.hidden = false;
-    if (!rows.length) { m.className = 'msg err'; m.textContent = 'Rentre au moins un solde.'; return; }
+    if (!rows.length) { m.className = 'msg err'; m.textContent = 'Enter at least one balance.'; return; }
     const btn = e.submitter; if (btn) btn.disabled = true;
     const { error } = await sb.from('gb_snapshots').upsert(rows, { onConflict: 'room_id,day' });
     if (btn) btn.disabled = false;
-    if (error) { m.className = 'msg err'; m.textContent = 'Erreur : ' + error.message; return; }
+    if (error) { m.className = 'msg err'; m.textContent = 'Error: ' + error.message; return; }
     await load();
     const sr = series(S.cur), n = sr.days.length;
-    m.className = 'msg ok'; m.textContent = `Relevé du ${fDay(day)} enregistré (${rows.length} room${rows.length > 1 ? 's' : ''}).` + (n ? ` Bankroll ${S.cur} : ${money(sr.bal[n - 1], S.cur)}.` : '');
+    m.className = 'msg ok'; m.textContent = `Check-in for ${fDay(day)} saved (${rows.length} room${rows.length > 1 ? 's' : ''}).` + (n ? ` ${S.cur} bankroll: ${money(sr.bal[n - 1], S.cur)}.` : '');
     fillEntry();
   });
 
@@ -312,71 +332,71 @@
     $('txRoom').innerHTML = rooms.map(r => `<option value="${r.id}">${esc(r.name)} (${r.currency})</option>`).join('');
     if (!$('txDay').value) $('txDay').value = today();
     $('txDay').max = today(); $('txMsg').hidden = true;
-    $('txTable').innerHTML = S.tx.length ? `<thead><tr><th>Date</th><th>Room</th><th>Montant</th><th>Note</th>${isCoach() ? '' : '<th></th>'}</tr></thead><tbody>` +
+    $('txTable').innerHTML = S.tx.length ? `<thead><tr><th>Date</th><th>Room</th><th>Amount</th><th>Note</th>${isCoach() ? '' : '<th></th>'}</tr></thead><tbody>` +
       S.tx.map(t => { const r = roomById(t.room_id) || { name: '?', currency: 'EUR' }, v = t.kind === 'deposit' ? +t.amount : -t.amount;
-        return `<tr data-id="${t.id}"><td>${fDay(t.day)}</td><td style="text-align:left">${esc(r.name)}</td><td class="${v > 0 ? '' : 'neg'}">${v > 0 ? 'Dépôt ' : 'Retrait '}${money(Math.abs(v), r.currency)}</td><td style="text-align:left;white-space:normal" class="muted">${esc(t.note || '')}</td>${isCoach() ? '' : '<td><button class="sm danger" aria-label="Supprimer">✕</button></td>'}</tr>`; }).join('') + '</tbody>'
-      : '<tbody><tr><td class="na">Aucun dépôt ni retrait pour l’instant.</td></tr></tbody>';
+        return `<tr data-id="${t.id}"><td>${fDay(t.day)}</td><td style="text-align:left">${esc(r.name)}</td><td class="${v > 0 ? '' : 'neg'}">${v > 0 ? 'Deposit ' : 'Withdrawal '}${money(Math.abs(v), r.currency)}</td><td style="text-align:left;white-space:normal" class="muted">${esc(t.note || '')}</td>${isCoach() ? '' : '<td><button class="sm danger" aria-label="Delete">✕</button></td>'}</tr>`; }).join('') + '</tbody>'
+      : '<tbody><tr><td class="na">No deposits or withdrawals yet.</td></tr></tbody>';
   }
   $('f-tx').addEventListener('submit', async e => {
     e.preventDefault();
     const kind = e.target.kind.value, amount = +$('txAmount').value, room_id = $('txRoom').value;
-    if (!room_id) return fail({ message: 'ajoute d’abord une room' });
+    if (!room_id) return fail({ message: 'add a room first' });
     const { error } = await sb.from('gb_transactions').insert({ kind, amount, room_id, day: $('txDay').value, note: $('txNote').value.trim() || null });
     if (error) return fail(error);
     $('txAmount').value = ''; $('txNote').value = '';
-    toast(kind === 'deposit' ? 'Dépôt enregistré' : 'Retrait enregistré'); await load(); renderMoney();
+    toast(kind === 'deposit' ? 'Deposit saved' : 'Withdrawal saved'); await load(); renderMoney();
   });
   $('txTable').onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (!confirm('Supprimer ce mouvement ?')) return;
+    if (!confirm('Delete this transaction?')) return;
     const { error } = await sb.from('gb_transactions').delete().eq('id', b.closest('tr').dataset.id);
     if (error) return fail(error); await load(); renderMoney();
   };
 
   // ---------- Coaching ----------
   const leakScores = id => S.scores.filter(s => s.leak_id === id).sort((a, b) => a.week < b.week ? -1 : 1);
-  const STATUS = { active: 'en cours', fixed: 'corrigé', paused: 'en pause' };
+  const STATUS = { active: 'working on it', fixed: 'fixed', paused: 'paused' };
   function renderCoach() {
     const leaks = [...S.leaks].sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1));
-    $('leaks').innerHTML = leaks.length ? leaks.map(leakCard).join('') : `<div class="card-box"><p class="sub" style="margin:0">${isCoach() ? 'Aucun leak pour l’instant. Crée le premier ci-dessus.' : 'Ton coach n’a pas encore ajouté de leak à travailler.'}</p></div>`;
+    $('leaks').innerHTML = leaks.length ? leaks.map(leakCard).join('') : `<div class="card-box"><p class="sub" style="margin:0">${isCoach() ? 'No leaks yet. Create the first one above.' : 'Your coach has not added any leak to work on yet.'}</p></div>`;
     leaks.forEach(l => {
       const sc = leakScores(l.id); if (!sc.length) return;
-      const sets = [{ label: l.metric || 'Valeur', data: sc.map(s => +s.value), c: '--gold' }];
-      if (l.target != null) sets.push({ label: 'Objectif', data: sc.map(() => +l.target), c: '--green', dash: true });
+      const sets = [{ label: l.metric || 'Value', data: sc.map(s => +s.value), c: '--gold' }];
+      if (l.target != null) sets.push({ label: 'Target', data: sc.map(() => +l.target), c: '--green', dash: true });
       drawLine('lc-' + l.id, sc.map(s => s.week), sets, v => num(v));
     });
     const sel = document.querySelector('#f-review [name=leak]');
     sel.innerHTML = '<option value="">—</option>' + S.leaks.map(l => `<option value="${l.id}">${esc(l.title)}</option>`).join('');
     const wk = document.querySelector('#f-review [name=week]'); if (!wk.value) wk.value = monday(today());
     $('reviews').innerHTML = S.reviews.length ? S.reviews.map(r => { const l = S.leaks.find(x => x.id === r.leak_id);
-      return `<li class="review" data-id="${r.id}"><div class="leak-h"><div><strong>${esc(r.title)}</strong><br><small class="sub">${r.week ? 'Semaine du ' + fDay(r.week) : fDay(r.created_at.slice(0, 10))}${l ? ' · ' + esc(l.title) : ''}</small></div>${isCoach() ? '<button class="sm danger" data-a="delrev">Supprimer</button>' : ''}</div>${r.body ? `<p class="review-body">${esc(r.body)}</p>` : ''}</li>`; }).join('')
-      : '<li class="empty">Pas encore de review.</li>';
+      return `<li class="review" data-id="${r.id}"><div class="leak-h"><div><strong>${esc(r.title)}</strong><br><small class="sub">${r.week ? 'Week of ' + fDay(r.week) : fDay(r.created_at.slice(0, 10))}${l ? ' · ' + esc(l.title) : ''}</small></div>${isCoach() ? '<button class="sm danger" data-a="delrev">Delete</button>' : ''}</div>${r.body ? `<p class="review-body">${esc(r.body)}</p>` : ''}</li>`; }).join('')
+      : '<li class="empty">No reviews yet.</li>';
     $('trainers').innerHTML = S.trainers.length ? S.trainers.map(t => `<li><strong>${esc(t.title)}</strong><span class="badge">${esc(t.kind)}</span></li>`).join('')
-      : '<li class="empty">Les trainers personnalisés sur les spots vus en coaching arriveront ici.</li>';
+      : '<li class="empty">Custom trainers on the spots from our coaching sessions will appear here.</li>';
   }
   function leakCard(l) {
     const sc = leakScores(l.id), last = sc[sc.length - 1], prev = sc[sc.length - 2];
     let trend = '';
     if (last && prev) { const d = last.value - prev.value, good = l.higher_is_better ? d > 0 : d < 0;
-      trend = d === 0 ? '<span>stable</span>' : `<span class="${good ? 'pos' : 'neg'}">${d > 0 ? '▲' : '▼'} ${num(Math.abs(d))} vs semaine précédente</span>`; }
+      trend = d === 0 ? '<span>no change</span>' : `<span class="${good ? 'pos' : 'neg'}">${d > 0 ? '▲' : '▼'} ${num(Math.abs(d))} vs previous week</span>`; }
     const coach = isCoach() ? `
-      <details class="sub-form"><summary>Ajouter la mesure de la semaine</summary>
+      <details class="sub-form"><summary>Add this week’s measurement</summary>
         <form class="f-score stack" data-leak="${l.id}"><div class="grid2">
-          <label class="lbl">Semaine du <input type="date" name="week" value="${monday(today())}" required></label>
-          <label class="lbl">${esc(l.metric || 'Valeur')} <input type="number" name="value" step="0.01" required></label>
-          <label class="lbl">Échantillon <input type="text" name="sample" maxlength="60" placeholder="ex. 2 300 mains"></label></div>
-          <textarea name="note" rows="2" maxlength="2000" placeholder="Commentaire pour lui (facultatif)" aria-label="Commentaire"></textarea>
-          <button class="main">Enregistrer</button></form></details>
-      <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap"><select class="leak-status" data-leak="${l.id}" aria-label="Statut" style="width:auto">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${v}</option>`).join('')}</select>
-        <button class="sm danger" data-a="delleak" data-leak="${l.id}">Supprimer le leak</button></div>` : '';
+          <label class="lbl">Week of <input type="date" name="week" value="${monday(today())}" required></label>
+          <label class="lbl">${esc(l.metric || 'Value')} <input type="number" name="value" step="0.01" required></label>
+          <label class="lbl">Sample <input type="text" name="sample" maxlength="60" placeholder="e.g. 2,300 hands"></label></div>
+          <textarea name="note" rows="2" maxlength="2000" placeholder="Comment for the player (optional)" aria-label="Comment"></textarea>
+          <button class="main">Save</button></form></details>
+      <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap"><select class="leak-status" data-leak="${l.id}" aria-label="Status" style="width:auto">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${v}</option>`).join('')}</select>
+        <button class="sm danger" data-a="delleak" data-leak="${l.id}">Delete leak</button></div>` : '';
     return `<article class="card-box leak ${l.status}">
       <div class="leak-h"><h2>${esc(l.title)}</h2><span class="badge ${l.status}">${STATUS[l.status]}</span></div>
       ${l.description ? `<p class="desc">${esc(l.description)}</p>` : ''}
-      <div class="leak-stats">${l.metric ? `<span>Mesure : <b>${esc(l.metric)}</b></span>` : ''}${l.target != null ? `<span>Objectif : <b>${l.higher_is_better ? '≥' : '≤'} ${num(l.target)}</b></span>` : ''}
-        ${last ? `<span>Dernière : <b>${num(last.value)}</b> (sem. du ${fDay(last.week)})</span>` : '<span class="sub">Pas encore de mesure.</span>'}${trend}</div>
-      ${sc.length ? `<div class="chart mini"><canvas id="lc-${l.id}" aria-label="Évolution hebdomadaire"></canvas></div>` : ''}
-      ${sc.length ? `<details class="sub-form"><summary>Historique des semaines (${sc.length})</summary><div class="tbl-wrap"><table class="data scores"><thead><tr><th>Semaine</th><th>Valeur</th><th>Échantillon</th><th style="text-align:left">Commentaire</th>${isCoach() ? '<th></th>' : ''}</tr></thead><tbody>
-        ${sc.slice().reverse().map(s => `<tr><td>${fDay(s.week)}</td><td>${num(s.value)}</td><td>${esc(s.sample || '')}</td><td style="text-align:left;white-space:normal">${esc(s.note || '')}</td>${isCoach() ? `<td><button class="sm danger" data-a="delscore" data-id="${s.id}" aria-label="Supprimer">✕</button></td>` : ''}</tr>`).join('')}</tbody></table></div></details>` : ''}
+      <div class="leak-stats">${l.metric ? `<span>Measure: <b>${esc(l.metric)}</b></span>` : ''}${l.target != null ? `<span>Target: <b>${l.higher_is_better ? '≥' : '≤'} ${num(l.target)}</b></span>` : ''}
+        ${last ? `<span>Latest: <b>${num(last.value)}</b> (week of ${fDay(last.week)})</span>` : '<span class="sub">No measurement yet.</span>'}${trend}</div>
+      ${sc.length ? `<div class="chart mini"><canvas id="lc-${l.id}" aria-label="Weekly progress"></canvas></div>` : ''}
+      ${sc.length ? `<details class="sub-form"><summary>Weekly history (${sc.length})</summary><div class="tbl-wrap"><table class="data scores"><thead><tr><th>Week</th><th>Value</th><th>Sample</th><th style="text-align:left">Comment</th>${isCoach() ? '<th></th>' : ''}</tr></thead><tbody>
+        ${sc.slice().reverse().map(s => `<tr><td>${fDay(s.week)}</td><td>${num(s.value)}</td><td>${esc(s.sample || '')}</td><td style="text-align:left;white-space:normal">${esc(s.note || '')}</td>${isCoach() ? `<td><button class="sm danger" data-a="delscore" data-id="${s.id}" aria-label="Delete">✕</button></td>` : ''}</tr>`).join('')}</tbody></table></div></details>` : ''}
       ${coach}</article>`;
   }
   $('f-leak').addEventListener('submit', async e => {
@@ -384,12 +404,12 @@
     const { error } = await sb.from('gb_leaks').insert({ player_email: S.pe, title: f.title.value.trim(), description: f.description.value.trim() || null,
       metric: f.metric.value.trim() || null, target: f.target.value === '' ? null : +f.target.value, higher_is_better: f.higher.checked });
     if (error) return fail(error);
-    f.reset(); $('leakFormBox').open = false; toast('Leak créé'); await load(); renderCoach();
+    f.reset(); $('leakFormBox').open = false; toast('Leak created'); await load(); renderCoach();
   });
   $('leaks').addEventListener('submit', async e => {
     if (!e.target.matches('.f-score')) return; e.preventDefault(); const f = e.target;
     const { error } = await sb.from('gb_leak_scores').upsert({ leak_id: f.dataset.leak, week: monday(f.week.value), value: +f.value.value, sample: f.sample.value.trim() || null, note: f.note.value.trim() || null }, { onConflict: 'leak_id,week' });
-    if (error) return fail(error); toast('Mesure enregistrée'); await load(); renderCoach();
+    if (error) return fail(error); toast('Measurement saved'); await load(); renderCoach();
   });
   $('leaks').addEventListener('change', async e => {
     if (!e.target.matches('.leak-status')) return;
@@ -398,39 +418,39 @@
   });
   $('leaks').addEventListener('click', async e => {
     const b = e.target.closest('button[data-a]'); if (!b) return; let res;
-    if (b.dataset.a === 'delleak') { if (!confirm('Supprimer ce leak et toutes ses mesures ?')) return; res = await sb.from('gb_leaks').delete().eq('id', b.dataset.leak); }
-    if (b.dataset.a === 'delscore') { if (!confirm('Supprimer cette mesure ?')) return; res = await sb.from('gb_leak_scores').delete().eq('id', b.dataset.id); }
+    if (b.dataset.a === 'delleak') { if (!confirm('Delete this leak and all its measurements?')) return; res = await sb.from('gb_leaks').delete().eq('id', b.dataset.leak); }
+    if (b.dataset.a === 'delscore') { if (!confirm('Delete this measurement?')) return; res = await sb.from('gb_leak_scores').delete().eq('id', b.dataset.id); }
     if (res.error) return fail(res.error); await load(); renderCoach();
   });
   $('f-review').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target;
     const { error } = await sb.from('gb_reviews').insert({ player_email: S.pe, title: f.title.value.trim(), leak_id: f.leak.value || null, week: f.week.value ? monday(f.week.value) : null, body: f.body.value.trim() || null });
-    if (error) return fail(error); f.reset(); f.closest('details').open = false; toast('Review publiée'); await load(); renderCoach();
+    if (error) return fail(error); f.reset(); f.closest('details').open = false; toast('Review published'); await load(); renderCoach();
   });
   $('reviews').onclick = async e => {
-    const b = e.target.closest('button[data-a=delrev]'); if (!b || !confirm('Supprimer cette review ?')) return;
+    const b = e.target.closest('button[data-a=delrev]'); if (!b || !confirm('Delete this review?')) return;
     const { error } = await sb.from('gb_reviews').delete().eq('id', b.closest('li').dataset.id);
     if (error) return fail(error); await load(); renderCoach();
   };
 
   // ---------- Joueurs (coach) ----------
   function renderPlayers() {
-    $('playerList').innerHTML = S.players.length ? S.players.map(p => `<li data-email="${esc(p.email)}"><div><strong>${esc(p.name)}</strong><br><small class="sub">${esc(p.email)}</small></div><div class="acts"><button class="sm" data-a="see">Voir</button><button class="sm danger" data-a="del">Retirer</button></div></li>`).join('')
-      : '<li class="empty">Aucun joueur. Ajoute Gator Blood avec l’email qu’il utilisera pour se connecter.</li>';
+    $('playerList').innerHTML = S.players.length ? S.players.map(p => `<li data-email="${esc(p.email)}"><div><strong>${esc(p.name)}</strong><br><small class="sub">${esc(p.email)}</small></div><div class="acts"><button class="sm" data-a="see">View</button><button class="sm danger" data-a="del">Remove</button></div></li>`).join('')
+      : '<li class="empty">No players yet. Add Gator Blood with the email they will sign in with.</li>';
     const url = location.origin + location.pathname; $('appLink').href = url; $('appLink').textContent = url;
   }
   $('f-player').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target, email = f.email.value.trim().toLowerCase();
     const { error } = await sb.from('gb_players').insert({ email, name: f.name.value.trim() });
-    if (error) return fail(error.code === '23505' ? { message: 'ce joueur existe déjà' } : error);
+    if (error) return fail(error.code === '23505' ? { message: 'this player already exists' } : error);
     f.reset(); const { data } = await sb.from('gb_players').select('*').order('created_at'); S.players = data || [];
     if (!S.pe) { S.pe = email; await load(); }
-    renderPlayerSel(); renderPlayers(); toast('Joueur ajouté');
+    renderPlayerSel(); renderPlayers(); toast('Player added');
   });
   $('playerList').onclick = async e => {
     const b = e.target.closest('button'); if (!b) return; const email = b.closest('li').dataset.email;
     if (b.dataset.a === 'see') { S.pe = email; localStorage.setItem('gb:pe', email); renderPlayerSel(); await load(); location.hash = '#/home'; route(); return; }
-    if (!confirm('Retirer ce joueur ? Toutes ses données (rooms, relevés, leaks…) seront supprimées.')) return;
+    if (!confirm('Remove this player? All their data (rooms, check-ins, leaks…) will be deleted.')) return;
     const { error } = await sb.from('gb_players').delete().eq('email', email); if (error) return fail(error);
     S.players = S.players.filter(p => p.email !== email); if (S.pe === email) S.pe = (S.players[0] || {}).email || '';
     renderPlayerSel(); await load(); renderPlayers();
