@@ -179,3 +179,25 @@ create policy gb_attempts_player on public.gb_trainer_attempts for all to authen
 drop policy if exists gb_attempts_coach on public.gb_trainer_attempts;
 create policy gb_attempts_coach on public.gb_trainer_attempts for select to authenticated
   using (public.gb_is_coach());
+
+-- Séances de coaching planifiées (le coach gère, le joueur voit les siennes).
+create table if not exists public.gb_sessions (
+  id uuid primary key default gen_random_uuid(),
+  player_email text not null references public.gb_players(email) on delete cascade,
+  starts_at timestamptz not null,
+  duration_min int not null default 60 check (duration_min between 10 and 600),
+  title text not null default 'Coaching session' check (char_length(title) between 1 and 120),
+  note text check (char_length(note) <= 2000),
+  link text check (char_length(link) <= 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists gb_sessions_time on public.gb_sessions(player_email, starts_at);
+alter table public.gb_sessions enable row level security;
+revoke all on public.gb_sessions from anon;
+grant select, insert, update, delete on public.gb_sessions to authenticated;
+drop policy if exists gb_sessions_coach on public.gb_sessions;
+create policy gb_sessions_coach on public.gb_sessions for all to authenticated
+  using (public.gb_is_coach()) with check (public.gb_is_coach());
+drop policy if exists gb_sessions_player on public.gb_sessions;
+create policy gb_sessions_player on public.gb_sessions for select to authenticated
+  using (player_email = public.gb_me());

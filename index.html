@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -48,6 +48,7 @@
   <section id="v-home" class="band" hidden>
     <div class="head"><div><h1 id="homeTitle">Bankroll</h1><p class="sub" id="homeSub"></p></div>
       <div id="curSel" class="chips" hidden></div></div>
+    <a id="nextSess" class="next-sess" href="#/coach" hidden></a>
     <div id="onboard" class="card-box" hidden>
       <h2>To start: your rooms</h2>
       <p class="sub">Add every room you play on. You can add more whenever you want.</p>
@@ -134,7 +135,24 @@
 
   <!-- Coaching -->
   <section id="v-coach" class="band" hidden>
-    <div class="head"><div><h1>Coaching</h1><p class="sub">The leaks we are working on, measured week after week.</p></div></div>
+    <div class="head"><div><h1>Coaching</h1><p class="sub">Our sessions, the leaks we are working on (measured week after week) and hand reviews.</p></div></div>
+    <div class="card-box" id="sessBox">
+      <h2>Upcoming sessions</h2>
+      <details class="coach-only sub-form"><summary>Schedule a session</summary>
+        <form id="f-sess" class="stack">
+          <div class="grid2">
+            <label class="lbl">Date and time <input type="datetime-local" name="at" required></label>
+            <label class="lbl">Duration (minutes) <input type="number" name="dur" value="60" min="10" max="600" step="5" required></label>
+          </div>
+          <input type="text" name="title" maxlength="120" placeholder="Topic (e.g. BB defence review)" aria-label="Topic">
+          <input type="text" name="link" maxlength="500" placeholder="Call link (Discord, Zoom…), optional" aria-label="Call link">
+          <textarea name="note" rows="2" maxlength="2000" placeholder="What to prepare (optional)" aria-label="What to prepare"></textarea>
+          <button class="main">Schedule</button>
+        </form>
+      </details>
+      <ul id="sessions" class="list"></ul>
+      <details class="sub-form" id="pastBox" hidden><summary>Past sessions</summary><ul id="pastSessions" class="list"></ul></details>
+    </div>
     <details id="leakFormBox" class="card-box coach-only">
       <summary><strong>New leak</strong></summary>
       <form id="f-leak" class="stack">
@@ -203,7 +221,7 @@
 
 <script src="js/vendor/supabase.js"></script>
 <script src="js/vendor/chart.umd.min.js"></script>
-<script src="js/config.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+<script src="js/config.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
 </body>
 </html>

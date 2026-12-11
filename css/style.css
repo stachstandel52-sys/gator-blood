@@ -130,3 +130,10 @@ details[open]>summary{margin-bottom:10px}
 .narrow-form{max-width:520px}
 @media (max-width:420px){.top a.btn,.top .ghost{padding:0 9px;font-size:13px}}
 .add-room{align-items:center}.add-room-t{flex:1 0 100%}
+.next-sess{display:flex;gap:12px;align-items:center;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--gold) 16%,var(--panel));border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);color:var(--ink);text-decoration:none}
+.next-sess .cal{flex:none;display:grid;place-items:center;width:46px;height:50px;border-radius:9px;background:var(--panel);border:1px solid var(--line);line-height:1.05;text-align:center}
+.next-sess .cal b{font-size:20px}.next-sess .cal small{font-size:11px;text-transform:uppercase;color:var(--mute);font-weight:700}
+.next-sess span{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.list li.sess{align-items:flex-start}.sess .when{font-weight:700}.sess .rel{color:var(--gold);font-weight:700;font-size:14px}
+.sess p{margin:4px 0 0;white-space:pre-wrap;color:var(--mute);font-size:15px}
+.top button,.top a.btn{white-space:nowrap}

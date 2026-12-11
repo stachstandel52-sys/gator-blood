@@ -6,7 +6,7 @@
   const LOC = 'en-GB';
   const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey);
 
-  const S = { email: '', role: '', players: [], pe: '', rooms: [], tx: [], snaps: [], leaks: [], scores: [], reviews: [], trainers: [], cur: '', range: '90', charts: {} };
+  const S = { email: '', role: '', players: [], pe: '', rooms: [], tx: [], snaps: [], leaks: [], scores: [], reviews: [], trainers: [], sessions: [], cur: '', range: '90', charts: {} };
 
   // ---------- utilitaires ----------
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -139,15 +139,16 @@
 
   // ---------- données ----------
   async function load() {
-    if (!S.pe) { Object.assign(S, { rooms: [], tx: [], snaps: [], leaks: [], scores: [], reviews: [], trainers: [] }); return; }
+    if (!S.pe) { Object.assign(S, { rooms: [], tx: [], snaps: [], leaks: [], scores: [], reviews: [], trainers: [], sessions: [] }); return; }
     const q = t => sb.from(t).select('*').eq('player_email', S.pe);
     const r = await Promise.all([
       q('gb_rooms').order('created_at'), q('gb_transactions').order('day', { ascending: false }).order('created_at', { ascending: false }),
       q('gb_snapshots').order('day'), q('gb_leaks').order('created_at'),
-      q('gb_reviews').order('created_at', { ascending: false }), q('gb_trainers').order('created_at', { ascending: false })
+      q('gb_reviews').order('created_at', { ascending: false }), q('gb_trainers').order('created_at', { ascending: false }),
+      q('gb_sessions').order('starts_at')
     ]);
     const err = r.find(x => x.error); if (err) fail(err.error);
-    [S.rooms, S.tx, S.snaps, S.leaks, S.reviews, S.trainers] = r.map(x => x.data || []);
+    [S.rooms, S.tx, S.snaps, S.leaks, S.reviews, S.trainers, S.sessions] = r.map(x => x.data || []);
     S.scores = [];
     if (S.leaks.length) {
       const { data, error } = await sb.from('gb_leak_scores').select('*').in('leak_id', S.leaks.map(l => l.id)).order('week');
@@ -200,6 +201,7 @@
     $('homeTitle').textContent = isCoach() ? (p ? p.name + '’s bankroll' : 'Bankroll') : 'My bankroll';
     const active = S.rooms.filter(r => !r.archived);
     $('onboard').hidden = isCoach() || S.rooms.length > 0;
+    renderNextSess();
     const curs = currencies();
     $('curSel').hidden = curs.length < 2;
     $('curSel').innerHTML = curs.map(c => `<button type="button" data-c="${c}" aria-pressed="${c === S.cur}">${c}</button>`).join('');
@@ -357,6 +359,7 @@
   const leakScores = id => S.scores.filter(s => s.leak_id === id).sort((a, b) => a.week < b.week ? -1 : 1);
   const STATUS = { active: 'working on it', fixed: 'fixed', paused: 'paused' };
   function renderCoach() {
+    renderSessions();
     const leaks = [...S.leaks].sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1));
     $('leaks').innerHTML = leaks.length ? leaks.map(leakCard).join('') : `<div class="card-box"><p class="sub" style="margin:0">${isCoach() ? 'No leaks yet. Create the first one above.' : 'Your coach has not added any leak to work on yet.'}</p></div>`;
     leaks.forEach(l => {
@@ -432,6 +435,50 @@
     const { error } = await sb.from('gb_reviews').delete().eq('id', b.closest('li').dataset.id);
     if (error) return fail(error); await load(); renderCoach();
   };
+
+  // ---------- Séances de coaching ----------
+  const sessEnd = x => new Date(x.starts_at).getTime() + x.duration_min * 60000;
+  const upcoming = () => S.sessions.filter(x => sessEnd(x) > Date.now());
+  const fWhen = d => new Date(d).toLocaleString(LOC, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+  function rel(d) {
+    const t = new Date(d), now = new Date(), mins = Math.round((t - now) / 60000);
+    if (mins <= 0) return 'now';
+    if (mins < 60) return 'in ' + mins + ' min';
+    const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), days = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - day0) / 864e5);
+    return days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days';
+  }
+  const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
+  function sessItem(x, past) {
+    const link = safeLink(x.link);
+    return `<li class="sess" data-id="${x.id}"><div><div class="when">${esc(fWhen(x.starts_at))} · ${x.duration_min} min ${past ? '' : `<span class="rel">${rel(x.starts_at)}</span>`}</div>
+      <strong>${esc(x.title)}</strong>${x.note ? `<p>${esc(x.note)}</p>` : ''}${link && !past ? `<p><a href="${esc(link)}" target="_blank" rel="noopener">Join the call</a></p>` : ''}</div>
+      ${isCoach() ? '<button class="sm danger" data-a="delsess">Delete</button>' : ''}</li>`;
+  }
+  function renderSessions() {
+    const up = upcoming(), past = S.sessions.filter(x => sessEnd(x) <= Date.now()).reverse();
+    $('sessions').innerHTML = up.length ? up.map(x => sessItem(x)).join('') : `<li class="empty">${isCoach() ? 'No session scheduled.' : 'No session scheduled yet.'}</li>`;
+    $('pastBox').hidden = !past.length; $('pastSessions').innerHTML = past.map(x => sessItem(x, true)).join('');
+  }
+  function renderNextSess() {
+    const n = upcoming()[0], el = $('nextSess'); el.hidden = !n; if (!n) return;
+    const d = new Date(n.starts_at);
+    el.innerHTML = `<div class="cal"><small>${d.toLocaleDateString(LOC, { month: 'short' })}</small><b>${d.getDate()}</b></div><div><span>Next coaching · ${rel(n.starts_at)}</span><strong>${esc(n.title)}</strong> · ${d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' })}</div>`;
+  }
+  $('f-sess').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target;
+    const at = new Date(f.at.value); if (isNaN(at)) return fail({ message: 'invalid date' });
+    const link = f.link.value.trim();
+    if (link && !safeLink(link)) return fail({ message: 'the link must start with https://' });
+    const { error } = await sb.from('gb_sessions').insert({ player_email: S.pe, starts_at: at.toISOString(), duration_min: +f.dur.value || 60,
+      title: f.title.value.trim() || 'Coaching session', link: link || null, note: f.note.value.trim() || null });
+    if (error) return fail(error);
+    f.reset(); f.dur.value = 60; f.closest('details').open = false; toast('Session scheduled'); await load(); renderCoach();
+  });
+  $('sessBox').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-a=delsess]'); if (!b || !confirm('Delete this session?')) return;
+    const { error } = await sb.from('gb_sessions').delete().eq('id', b.closest('li').dataset.id);
+    if (error) return fail(error); await load(); renderCoach();
+  });
 
   // ---------- Joueurs (coach) ----------
   function renderPlayers() {
