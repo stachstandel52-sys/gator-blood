@@ -1,0 +1,10 @@
+{
+  "name": "Gator Blood · Bankroll & coaching",
+  "short_name": "Gator Blood",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b120e",
+  "theme_color": "#0f1a14",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

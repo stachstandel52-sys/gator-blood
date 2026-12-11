@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1a14">
+<title>Gator Blood · Bankroll & coaching</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">GB</span><div><strong>Gator Blood</strong><small id="who">Bankroll & coaching</small></div></div>
+  <div class="top-r">
+    <select id="playerSel" hidden aria-label="Joueur"></select>
+    <button id="logout" class="ghost" hidden>Déconnexion</button>
+  </div>
+</header>
+
+<main id="app">
+  <section id="v-login" class="band" hidden>
+    <div class="card-box narrow">
+      <h1>Connexion</h1>
+      <p class="sub">Entre ton email : tu reçois un lien, tu cliques dessus et tu reviens ici connecté. Pas de mot de passe.</p>
+      <form id="f-login" class="stack">
+        <input type="email" id="mail" required autocomplete="email" placeholder="ton@email.com" aria-label="Email">
+        <button class="main">Recevoir le lien de connexion</button>
+      </form>
+      <p id="loginMsg" class="msg" hidden></p>
+    </div>
+  </section>
+
+  <section id="v-denied" class="band" hidden>
+    <div class="card-box narrow">
+      <h1>Accès pas encore ouvert</h1>
+      <p class="sub">Ce compte (<span id="deniedMail"></span>) n’est pas encore enregistré. Demande à ton coach de t’ajouter avec cette adresse, puis recharge la page.</p>
+      <button id="retry" class="main">Recharger</button>
+    </div>
+  </section>
+
+  <!-- Accueil : bankroll -->
+  <section id="v-home" class="band" hidden>
+    <div class="head"><div><h1 id="homeTitle">Bankroll</h1><p class="sub" id="homeSub"></p></div>
+      <div id="curSel" class="chips" hidden></div></div>
+    <div id="onboard" class="card-box" hidden>
+      <h2>Pour commencer : tes rooms</h2>
+      <p class="sub">Ajoute chaque room sur laquelle tu joues. Tu pourras en ajouter d’autres quand tu veux.</p>
+      <form class="f-room row-form">
+        <input type="text" name="name" required maxlength="60" placeholder="Nom de la room (ex. Winamax)" aria-label="Nom de la room">
+        <select name="currency" aria-label="Devise"><option>EUR</option><option>USD</option><option>GBP</option><option>CAD</option><option>CHF</option></select>
+        <button class="main">Ajouter</button>
+      </form>
+    </div>
+    <div id="kpis" class="kpis"></div>
+    <div class="card-box" id="chartBox">
+      <div class="box-h"><h2>Évolution</h2><div class="chips" id="rangeSel"></div></div>
+      <div class="chart"><canvas id="brChart" aria-label="Évolution de la bankroll"></canvas></div>
+      <p class="sub small" id="chartEmpty" hidden>Le graphique apparaît après le premier relevé du soir.</p>
+    </div>
+    <div class="card-box">
+      <h2>Par room</h2>
+      <div class="tbl-wrap"><table class="data" id="roomTable"></table></div>
+    </div>
+    <div class="card-box">
+      <div class="box-h"><h2>Historique des relevés</h2><span class="sub small">30 derniers jours</span></div>
+      <div class="tbl-wrap"><table class="data" id="histTable"></table></div>
+    </div>
+  </section>
+
+  <!-- Relevé du soir -->
+  <section id="v-entry" class="band" hidden>
+    <h1>Relevé du soir</h1>
+    <p class="sub">Note le solde de chaque room en fin de session. Laisse vide une room que tu n’as pas touchée : le dernier solde est repris.</p>
+    <form id="f-entry" class="card-box stack">
+      <label class="lbl">Date <input type="date" id="entryDay" required></label>
+      <div id="entryRooms" class="entry-rooms"></div>
+      <label class="lbl">Note (facultatif) <input type="text" id="entryNote" maxlength="300" placeholder="ex. grosse session MTT, run bad en fin de soirée"></label>
+      <button class="main">Enregistrer le relevé</button>
+      <p id="entryMsg" class="msg" hidden></p>
+    </form>
+  </section>
+
+  <!-- Dépôts / retraits -->
+  <section id="v-money" class="band" hidden>
+    <h1>Dépôts et retraits</h1>
+    <form id="f-tx" class="card-box stack">
+      <div class="seg" role="radiogroup" aria-label="Type">
+        <label><input type="radio" name="kind" value="deposit" checked><span>Dépôt</span></label>
+        <label><input type="radio" name="kind" value="withdrawal"><span>Retrait</span></label>
+      </div>
+      <div class="grid2">
+        <label class="lbl">Room <select id="txRoom" required></select></label>
+        <label class="lbl">Montant <input type="number" id="txAmount" min="0.01" step="0.01" required inputmode="decimal"></label>
+        <label class="lbl">Date <input type="date" id="txDay" required></label>
+        <label class="lbl">Note <input type="text" id="txNote" maxlength="300" placeholder="facultatif"></label>
+      </div>
+      <button class="main">Enregistrer</button>
+      <p id="txMsg" class="msg" hidden></p>
+    </form>
+    <div class="card-box">
+      <h2>Mouvements</h2>
+      <div class="tbl-wrap"><table class="data" id="txTable"></table></div>
+    </div>
+  </section>
+
+  <!-- Rooms -->
+  <section id="v-rooms" class="band" hidden>
+    <h1>Mes rooms</h1>
+    <form class="f-room card-box row-form" id="roomForm">
+      <input type="text" name="name" required maxlength="60" placeholder="Nom de la room" aria-label="Nom de la room">
+      <select name="currency" aria-label="Devise"><option>EUR</option><option>USD</option><option>GBP</option><option>CAD</option><option>CHF</option></select>
+      <button class="main">Ajouter</button>
+    </form>
+    <ul id="roomList" class="list"></ul>
+  </section>
+
+  <!-- Coaching -->
+  <section id="v-coach" class="band" hidden>
+    <div class="head"><div><h1>Coaching</h1><p class="sub">Les leaks sur lesquels on travaille, mesurés semaine après semaine.</p></div></div>
+    <details id="leakFormBox" class="card-box coach-only">
+      <summary><strong>Nouveau leak</strong></summary>
+      <form id="f-leak" class="stack">
+        <input type="text" name="title" required maxlength="120" placeholder="Titre (ex. Overfold BB vs steal BTN)" aria-label="Titre du leak">
+        <textarea name="description" rows="3" maxlength="4000" placeholder="Explication, ce qu’il faut changer, spots types…" aria-label="Description"></textarea>
+        <div class="grid2">
+          <label class="lbl">Ce qu’on mesure <input type="text" name="metric" maxlength="120" placeholder="ex. Fold to steal BB (%)"></label>
+          <label class="lbl">Objectif <input type="number" name="target" step="0.01" placeholder="ex. 35"></label>
+        </div>
+        <label class="check"><input type="checkbox" name="higher"> Plus la valeur est haute, mieux c’est</label>
+        <button class="main">Créer le leak</button>
+      </form>
+    </details>
+    <div id="leaks"></div>
+    <div class="card-box">
+      <div class="box-h"><h2>Reviews de mains</h2></div>
+      <details class="coach-only sub-form"><summary>Ajouter une review</summary>
+        <form id="f-review" class="stack">
+          <input type="text" name="title" required maxlength="160" placeholder="Titre (ex. 3bet pot SRP turn overbet)" aria-label="Titre">
+          <div class="grid2">
+            <label class="lbl">Leak lié <select name="leak"></select></label>
+            <label class="lbl">Semaine <input type="date" name="week"></label>
+          </div>
+          <textarea name="body" rows="6" placeholder="Main, ligne jouée, ce que dit GTO Wizard, à retenir…" aria-label="Contenu"></textarea>
+          <button class="main">Publier la review</button>
+        </form>
+      </details>
+      <ul id="reviews" class="list"></ul>
+    </div>
+    <div class="card-box">
+      <h2>Trainers</h2>
+      <ul id="trainers" class="list"></ul>
+    </div>
+  </section>
+
+  <!-- Joueurs (coach) -->
+  <section id="v-players" class="band" hidden>
+    <h1>Joueurs</h1>
+    <p class="sub">Ajoute l’email avec lequel le joueur se connecte. Il pourra ensuite saisir ses rooms et ses relevés ; toi tu consultes.</p>
+    <form id="f-player" class="card-box row-form">
+      <input type="text" name="name" required maxlength="60" placeholder="Nom (ex. Gator Blood)" aria-label="Nom">
+      <input type="email" name="email" required placeholder="email du joueur" aria-label="Email du joueur">
+      <button class="main">Ajouter</button>
+    </form>
+    <ul id="playerList" class="list"></ul>
+    <p class="sub small">Lien à lui envoyer : <a id="appLink"></a></p>
+  </section>
+</main>
+
+<nav id="tabs" class="tabs" hidden></nav>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="js/vendor/supabase.js"></script>
+<script src="js/vendor/chart.umd.min.js"></script>
+<script src="js/config.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
