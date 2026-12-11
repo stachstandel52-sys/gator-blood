@@ -300,7 +300,7 @@
   }
   function fillEntry() {
     const day = $('entryDay').value || today(), rooms = S.rooms.filter(r => !r.archived);
-    if (!rooms.length) { $('entryRooms').innerHTML = '<p class="sub">Add your rooms first (Rooms tab).</p>'; return; }
+    if (!rooms.length) { $('entryRooms').innerHTML = '<p class="sub">Add your rooms first, just below.</p>'; return; }
     $('entryRooms').innerHTML = rooms.map(r => {
       const mine = S.snaps.find(s => s.room_id === r.id && s.day === day);
       const prev = S.snaps.filter(s => s.room_id === r.id && s.day < day).pop();
@@ -327,7 +327,7 @@
 
   // ---------- Dépôts / retraits ----------
   function renderMoney() {
-    $('f-tx').hidden = isCoach();
+    $('f-tx').hidden = isCoach() || !S.rooms.some(r => !r.archived); $('roomFormTx').hidden = isCoach();
     const rooms = S.rooms.filter(r => !r.archived);
     $('txRoom').innerHTML = rooms.map(r => `<option value="${r.id}">${esc(r.name)} (${r.currency})</option>`).join('');
     if (!$('txDay').value) $('txDay').value = today();

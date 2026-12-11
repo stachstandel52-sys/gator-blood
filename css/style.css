@@ -129,3 +129,4 @@ details[open]>summary{margin-bottom:10px}
 .top a.btn{display:inline-flex;align-items:center;text-decoration:none;color:#e7ece8;border:1px solid #33463b;border-radius:10px;min-height:38px;font-size:14px;padding:0 12px;font-weight:600}
 .narrow-form{max-width:520px}
 @media (max-width:420px){.top a.btn,.top .ghost{padding:0 9px;font-size:13px}}
+.add-room{align-items:center}.add-room-t{flex:1 0 100%}

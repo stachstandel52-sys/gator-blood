@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
 <header class="top">
@@ -84,11 +84,23 @@
       <button class="main">Save check-in</button>
       <p id="entryMsg" class="msg" hidden></p>
     </form>
+    <form class="f-room card-box row-form add-room" id="roomFormEntry">
+      <strong class="add-room-t">Add a room</strong>
+      <input type="text" name="name" required maxlength="60" placeholder="Room name (e.g. PokerStars)" aria-label="Room name">
+      <select name="currency" aria-label="Currency"><option>EUR</option><option>USD</option><option>GBP</option><option>CAD</option><option>CHF</option></select>
+      <button class="main">Add</button>
+    </form>
   </section>
 
   <!-- Deposits / withdrawals -->
   <section id="v-money" class="band" hidden>
     <h1>Deposits and withdrawals</h1>
+    <form class="f-room card-box row-form add-room" id="roomFormTx">
+      <strong class="add-room-t">Add a room</strong>
+      <input type="text" name="name" required maxlength="60" placeholder="Room name (e.g. PokerStars)" aria-label="Room name">
+      <select name="currency" aria-label="Currency"><option>EUR</option><option>USD</option><option>GBP</option><option>CAD</option><option>CHF</option></select>
+      <button class="main">Add</button>
+    </form>
     <form id="f-tx" class="card-box stack">
       <div class="seg" role="radiogroup" aria-label="Type">
         <label><input type="radio" name="kind" value="deposit" checked><span>Deposit</span></label>
@@ -191,7 +203,7 @@
 
 <script src="js/vendor/supabase.js"></script>
 <script src="js/vendor/chart.umd.min.js"></script>
-<script src="js/config.js?v=2"></script>
-<script src="js/app.js?v=2"></script>
+<script src="js/config.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>
