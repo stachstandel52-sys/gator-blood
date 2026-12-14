@@ -8,6 +8,8 @@ App web (mobile et ordinateur) pour suivre la bankroll de Gator Blood room par r
 
 - **Probes turn ratés (BB) :** https://stachstandel52-sys.github.io/gator-blood/probes/ : replayer des mains où il checke la turn depuis la BB après flop check-check, avec la stratégie GTO Wizard (combo exact + matrice de range BB). Données dans `probes/data.json`.
 
+- **Trainer probe turn (BB) :** https://stachstandel52-sys.github.io/gator-blood/trainers/probe-turn/ (version anglaise du trainer d'entretiens-poker). Les deux pages sont listées dans Coaching (Hand reviews et Trainers) via `BUILTIN_REVIEWS` / `BUILTIN_TRAINERS` dans `js/app.js` ; un trainer de `gb_trainers` avec `data.url` s'affiche aussi avec un bouton.
+
 ## Fonctionnement
 
 - Site statique servi par GitHub Pages ; aucune dépendance externe (supabase-js et Chart.js sont dans `js/vendor/`).
