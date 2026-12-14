@@ -6,6 +6,15 @@
   const LOC = 'en-GB';
   const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey);
 
+  // Coaching content shipped with the app (static pages in this repo).
+  const BUILTIN_REVIEWS = [
+    { week: '2026-12-14', tag: 'Turn probe', title: 'Missed turn probes from the BB', url: 'probes/',
+      body: '15 hands where you checked the turn from the BB after a checked-through flop, replayed with the GTO Wizard strategy for your hand and your whole range.' }
+  ];
+  const BUILTIN_TRAINERS = [
+    { title: 'BB turn probe trainer', data: { url: 'trainers/probe-turn/' },
+      desc: 'Single-raised pot, flop checked through, you act first on the turn: pick your sizes, then play 5 hands against the solver.' }
+  ];
   const S = { email: '', role: '', players: [], pe: '', rooms: [], tx: [], snaps: [], leaks: [], scores: [], reviews: [], trainers: [], sessions: [], cur: '', range: '90', charts: {} };
 
   // ---------- utilitaires ----------
@@ -376,11 +385,14 @@
     const sel = document.querySelector('#f-review [name=leak]');
     sel.innerHTML = '<option value="">—</option>' + S.leaks.map(l => `<option value="${l.id}">${esc(l.title)}</option>`).join('');
     const wk = document.querySelector('#f-review [name=week]'); if (!wk.value) wk.value = monday(today());
-    $('reviews').innerHTML = S.reviews.length ? S.reviews.map(r => { const l = S.leaks.find(x => x.id === r.leak_id);
-      return `<li class="review" data-id="${r.id}"><div class="leak-h"><div><strong>${esc(r.title)}</strong><br><small class="sub">${r.week ? 'Week of ' + fDay(r.week) : fDay(r.created_at.slice(0, 10))}${l ? ' · ' + esc(l.title) : ''}</small></div>${isCoach() ? '<button class="sm danger" data-a="delrev">Delete</button>' : ''}</div>${r.body ? `<p class="review-body">${esc(r.body)}</p>` : ''}</li>`; }).join('')
-      : '<li class="empty">No reviews yet.</li>';
-    $('trainers').innerHTML = S.trainers.length ? S.trainers.map(t => `<li><strong>${esc(t.title)}</strong><span class="badge">${esc(t.kind)}</span></li>`).join('')
-      : '<li class="empty">Custom trainers on the spots from our coaching sessions will appear here.</li>';
+    const builtinReviews = BUILTIN_REVIEWS.map(r => `<li class="sess"><div><div class="when">Week of ${fDay(r.week)} <span class="rel">${esc(r.tag)}</span></div>
+      <strong>${esc(r.title)}</strong><p>${esc(r.body)}</p></div><a class="btn sm main" href="${r.url}">Open replayer</a></li>`).join('');
+    $('reviews').innerHTML = builtinReviews + (S.reviews.length ? S.reviews.map(r => { const l = S.leaks.find(x => x.id === r.leak_id);
+      return `<li class="sess" data-id="${r.id}"><div><div class="when">${r.week ? 'Week of ' + fDay(r.week) : fDay(r.created_at.slice(0, 10))}${l ? ` <span class="rel">${esc(l.title)}</span>` : ''}</div>
+      <strong>${esc(r.title)}</strong>${r.body ? `<p>${esc(r.body)}</p>` : ''}</div>${isCoach() ? '<button class="sm danger" data-a="delrev">Delete</button>' : ''}</li>`; }).join('')
+      : (builtinReviews ? '' : '<li class="empty">No reviews yet.</li>'));
+    const trainerUrl = t => t.data && /^(https:\/\/|[a-z0-9-]+\/)/i.test(t.data.url || '') ? t.data.url : '';
+    $('trainers').innerHTML = BUILTIN_TRAINERS.concat(S.trainers).map(t => `<li class="sess"><div><strong>${esc(t.title)}</strong>${t.desc ? `<p>${esc(t.desc)}</p>` : ''}</div>${trainerUrl(t) ? `<a class="btn sm main" href="${esc(trainerUrl(t))}">Train</a>` : `<span class="badge">${esc(t.kind || '')}</span>`}</li>`).join('');
   }
   function leakCard(l) {
     const sc = leakScores(l.id), last = sc[sc.length - 1], prev = sc[sc.length - 2];
@@ -452,11 +464,9 @@
     const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), days = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - day0) / 864e5);
     return days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days';
   }
-  const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
   function sessItem(x, past) {
-    const link = safeLink(x.link);
     return `<li class="sess" data-id="${x.id}"><div><div class="when">${esc(fWhen(x.starts_at))} · ${x.duration_min} min ${past ? '' : `<span class="rel">${rel(x.starts_at)}</span>`}</div>
-      <strong>${esc(x.title)}</strong>${x.note ? `<p>${esc(x.note)}</p>` : ''}${link && !past ? `<p><a href="${esc(link)}" target="_blank" rel="noopener">Join the call</a></p>` : ''}</div>
+      <strong>${esc(x.title)}</strong>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div>
       ${isCoach() ? '<button class="sm danger" data-a="delsess">Delete</button>' : ''}</li>`;
   }
   function renderSessions() {
@@ -472,10 +482,8 @@
   $('f-sess').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target;
     const at = new Date(f.at.value); if (isNaN(at)) return fail({ message: 'invalid date' });
-    const link = f.link.value.trim();
-    if (link && !safeLink(link)) return fail({ message: 'the link must start with https://' });
     const { error } = await sb.from('gb_sessions').insert({ player_email: S.pe, starts_at: at.toISOString(), duration_min: +f.dur.value || 60,
-      title: f.title.value.trim() || 'Coaching session', link: link || null, note: f.note.value.trim() || null });
+      title: f.title.value.trim() || 'Coaching session', note: f.note.value.trim() || null });
     if (error) return fail(error);
     f.reset(); f.dur.value = 60; f.closest('details').open = false; toast('Session scheduled'); await load(); renderCoach();
   });
