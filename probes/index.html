@@ -1,90 +1,84 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1a14">
-<title>Gator Blood · Missed turn probes (BB)</title>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BB Turn Trainer · Gator Blood</title>
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="probes.css?v=1">
-</head>
-<body>
-<header class="top">
-  <a class="brand" href="../"><span class="logo" aria-hidden="true">GB</span><div><strong>Gator Blood</strong><small>Missed turn probes · BB</small></div></a>
-</header>
-
-<main class="wrap">
-  <section class="intro">
-    <h1>Missed turn probes from the BB</h1>
-    <p class="sub">You defended the BB, the flop went check-check heads-up, and you checked the turn. For each hand: replay it, see what you did, then see what GTO Wizard does with your exact hand and your whole range.</p>
-    <div id="stats" class="stats"></div>
-    <div class="filters" role="tablist" id="filters"></div>
-  </section>
-
-  <div class="layout">
-    <nav class="list" id="list" aria-label="Hands"></nav>
-
-    <section class="viewer" id="viewer">
-      <div class="vhead">
-        <div><strong id="vTitle"></strong><small id="vSub"></small></div>
-        <span id="vBadge" class="badge"></span>
-      </div>
-
-      <div class="table">
-        <div class="seats" id="seats"></div>
-        <div class="felt">
-          <div class="board" id="board"></div>
-          <div class="pot" id="pot"></div>
-        </div>
-        <div class="hero-cards"><span>Your hand</span><div id="heroCards" class="cards"></div></div>
-      </div>
-
-      <div class="controls">
-        <button id="bStart" aria-label="Start">⏮</button>
-        <button id="bPrev" aria-label="Previous action">◀</button>
-        <button id="bNext" class="main">Next ▶</button>
-        <button id="bDec">Go to turn decision</button>
-        <button id="bEnd" aria-label="Show whole hand">⏭</button>
-      </div>
-
-      <ol class="log" id="log"></ol>
-
-      <div id="decision" class="decision" hidden>
-        <div class="you">
-          <span class="kicker">Turn · you act first</span>
-          <p>You <b>checked</b> <span id="dHand"></span> on <span id="dBoard"></span>.</p>
-          <p class="q">Before you look: what would you do here?</p>
-          <div class="guess" id="guess">
-            <button data-g="check">Check</button><button data-g="small">Bet small (≤ 33%)</button><button data-g="medium">Bet medium (50–83%)</button><button data-g="big">Bet big (100%+)</button>
-          </div>
-          <button id="bReveal" class="main">Show GTO Wizard</button>
-        </div>
-
-        <div id="gto" class="gto" hidden>
-          <div class="verdict" id="verdict"></div>
-          <div class="gcols">
-            <div>
-              <h3>Your exact combo <span id="combo"></span></h3>
-              <div id="comboBars" class="bars"></div>
-              <h3>BB range at this node</h3>
-              <div id="nodeBars" class="bars"></div>
-              <p class="note" id="gNote"></p>
-            </div>
-            <div>
-              <h3>BB strategy matrix <small>(GTO Wizard, tap a hand)</small></h3>
-              <div class="matrix" id="matrix"></div>
-              <div class="legend" id="legend"></div>
-              <div class="cellinfo" id="cellInfo">Tap a hand to see its mix.</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div id="nosol" class="decision" hidden></div>
-    </section>
-  </div>
+<style>:root{--bg:#121417;--panel:#1b1e23;--panel2:#23272e;--ink:#e8e6e1;--mute:#9aa0a8;--line:#30353d;--cell:#2a2e35;--check:#4caf63;--accent:#e2b84b;--good:#4caf63;--bad:#e0574a;--warn:#e2b84b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent)}
+header{padding:28px 20px 12px;max-width:1180px;margin:0 auto}
+header .back{font-size:13px;text-decoration:none;color:var(--mute)}
+h1{margin:4px 0 4px;font-size:26px;letter-spacing:-.01em}
+.sub{color:var(--mute)}
+main{max-width:1180px;margin:0 auto;padding:0 20px 60px}
+.card{display:inline-flex;align-items:baseline;justify-content:center;gap:1px;min-width:30px;padding:3px 5px;margin-right:3px;border-radius:5px;font-weight:700;font-size:16px;background:#f3f1ec;color:#222}
+.card i{font-style:normal;font-size:14px}
+.s-h{color:#c62828}.s-d{color:#1f5fbf}.s-c{color:#1b6e2f}.s-s{color:#222}
+.grid{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;width:100%;max-width:520px;aspect-ratio:1/1;user-select:none}
+.gc{position:relative;border-radius:3px;background:var(--cell);font-size:clamp(8px,1.6vw,12px);font-weight:600;display:flex;align-items:flex-start;justify-content:flex-start;padding:2px 3px;overflow:hidden;cursor:pointer}
+.gc .fill{position:absolute;left:0;right:0;bottom:0;display:flex}
+.gc .fill i{display:block;height:100%}
+.gc span{position:relative;z-index:1;text-shadow:0 0 3px #000}
+.gc.out{background:#181a1e!important;color:#4a4f57;cursor:default}
+.gc.out span{text-shadow:none}
+.gc.hero{outline:2px solid var(--accent);outline-offset:-2px}
+.gc.sel{outline:2px solid #fff;outline-offset:-2px}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:#1a1a1a;border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+@media (max-width:760px){header{padding:20px 16px 8px}main{padding:0 16px 40px}}
+.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:flex-start;margin:6px 0 16px}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters .btn.on{border-color:var(--accent);color:var(--accent)}
+.goto{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--mute)}
+.goto input{width:70px;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit}
+.stats{display:flex;gap:16px;font-size:14px;color:var(--mute)}
+.stats b{color:var(--ink);font-size:18px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:820px}
+.choices.wait{opacity:.35;pointer-events:none}
+.meta{color:var(--mute);font-size:13px;margin-bottom:10px}
+.pos{font-size:22px;font-weight:800;margin-bottom:4px}
+.pos small{font-size:14px;font-weight:600;color:var(--mute);margin-left:8px}
+.line{background:var(--panel2);border-radius:8px;padding:10px 12px;margin:10px 0;line-height:1.55}
+.choices{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0 6px}
+.choice{padding:14px 8px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+.choice.check{border-color:var(--check)}.choice.small{border-color:#f06c5c}.choice.medium{border-color:#c8392f}.choice.big{border-color:#8e1f1f}
+.choice:hover:not(:disabled){filter:brightness(1.2)}
+.choice:disabled{cursor:default;opacity:.55}
+.choice.picked{opacity:1;box-shadow:0 0 0 3px var(--accent)}
+.choice small{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-top:2px}
+.res{display:none;margin-top:14px}.res.on{display:block}
+.verdict{font-size:20px;font-weight:800;margin:6px 0}
+.verdict.g{color:var(--good)}.verdict.m{color:var(--warn)}.verdict.b{color:var(--bad)}
+.bars{display:flex;height:34px;border-radius:8px;overflow:hidden;margin:10px 0 4px;background:var(--cell)}
+.bars div{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;min-width:0;white-space:nowrap;overflow:hidden}
+.lesson{background:var(--panel2);border-left:3px solid var(--accent);padding:10px 12px;border-radius:6px;margin:12px 0}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.small{color:var(--mute);font-size:13px}
+.suits{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.suits>span{background:var(--panel2);border-radius:7px;padding:4px 7px;font-size:13px;white-space:nowrap;border:1px solid var(--line)}
+.rangebox{display:grid;grid-template-columns:minmax(260px,520px) 1fr;gap:18px;margin-top:14px;align-items:start}
+@media (max-width:760px){.rangebox{grid-template-columns:1fr}}
+.nodefq{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.nodefq div{display:grid;grid-template-columns:110px 1fr 46px;gap:8px;align-items:center}
+.nodefq .tr{height:12px;background:var(--cell);border-radius:3px;overflow:hidden}.nodefq .tr i{display:block;height:100%}
+.nodefq .v{text-align:right}
+.cellinfo{font-size:13px;color:var(--mute);margin-top:8px;min-height:40px}
+.done{text-align:center;padding:30px 10px}
+h3{font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;margin:16px 0 6px}
+@media (max-width:560px){.choices{grid-template-columns:repeat(2,1fr)}.choice{font-size:15px;padding:12px 4px}}
+</style></head><body>
+<header><a class="back" href="../#/coach">← Gator Blood coaching</a><h1>BB Turn Trainer</h1>
+<div class="sub">You defended the BB and the flop went check-check heads-up. You act first on the turn: check or bet, and with which size? Graded with GTO Wizard's frequencies for your exact combo.</div></header>
+<main>
+<div class="top">
+  <div class="goto"><label for="gotoN">Go to spot</label><input id="gotoN" type="number" min="1" inputmode="numeric" placeholder="#"><button class="btn" id="gotoB">OK</button><button class="btn" id="shuf" title="Shuffle the spots again">New order</button></div>
+  <div class="stats"><span>Spot <b id="sNum">–</b></span><span>Good <b id="sGood">0</b></span><span>Mix <b id="sMix">0</b></span><span>Errors <b id="sBad">0</b></span></div>
+</div>
+<div class="box" id="box"><p class="small">Loading…</p></div>
 </main>
-<script src="replayer.js?v=1"></script>
-</body>
-</html>
+<script src="replayer.js?v=3"></script>
+</body></html>

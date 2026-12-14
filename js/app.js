@@ -8,8 +8,8 @@
 
   // Coaching content shipped with the app (static pages in this repo).
   const BUILTIN_REVIEWS = [
-    { week: '2026-12-14', tag: 'Turn probe', title: 'Missed turn probes from the BB', url: 'probes/',
-      body: '15 hands where you checked the turn from the BB after a checked-through flop, replayed with the GTO Wizard strategy for your hand and your whole range.' }
+    { week: '2026-12-14', tag: 'Turn', title: 'BB turn spots after a checked-through flop', url: 'probes/',
+      body: '16 of your hands, replayed up to your turn decision. Pick your action, then compare with GTO Wizard for your combo and your whole range.' }
   ];
   const BUILTIN_TRAINERS = [
     { title: 'BB turn probe trainer', data: { url: 'trainers/probe-turn/' },
@@ -386,7 +386,7 @@
     sel.innerHTML = '<option value="">—</option>' + S.leaks.map(l => `<option value="${l.id}">${esc(l.title)}</option>`).join('');
     const wk = document.querySelector('#f-review [name=week]'); if (!wk.value) wk.value = monday(today());
     const builtinReviews = BUILTIN_REVIEWS.map(r => `<li class="sess"><div><div class="when">Week of ${fDay(r.week)} <span class="rel">${esc(r.tag)}</span></div>
-      <strong>${esc(r.title)}</strong><p>${esc(r.body)}</p></div><a class="btn sm main" href="${r.url}">Open replayer</a></li>`).join('');
+      <strong>${esc(r.title)}</strong><p>${esc(r.body)}</p></div><a class="btn sm main" href="${r.url}">Open</a></li>`).join('');
     $('reviews').innerHTML = builtinReviews + (S.reviews.length ? S.reviews.map(r => { const l = S.leaks.find(x => x.id === r.leak_id);
       return `<li class="sess" data-id="${r.id}"><div><div class="when">${r.week ? 'Week of ' + fDay(r.week) : fDay(r.created_at.slice(0, 10))}${l ? ` <span class="rel">${esc(l.title)}</span>` : ''}</div>
       <strong>${esc(r.title)}</strong>${r.body ? `<p>${esc(r.body)}</p>` : ''}</div>${isCoach() ? '<button class="sm danger" data-a="delrev">Delete</button>' : ''}</li>`; }).join('')
