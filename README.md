@@ -6,6 +6,8 @@ App web (mobile et ordinateur) pour suivre la bankroll de Gator Blood room par r
 - **Joueur :** ajoute ses rooms, ses dépôts et retraits, et fait son relevé du soir (solde de chaque room).
 - **Coach :** consulte bankroll, graphique, historique ; crée les leaks, saisit la mesure de chaque semaine, publie des reviews de mains. Ajoute les joueurs dans l’onglet Joueurs.
 
+- **Probes turn ratés (BB) :** https://stachstandel52-sys.github.io/gator-blood/probes/ : replayer des mains où il checke la turn depuis la BB après flop check-check, avec la stratégie GTO Wizard (combo exact + matrice de range BB). Données dans `probes/data.json`.
+
 ## Fonctionnement
 
 - Site statique servi par GitHub Pages ; aucune dépendance externe (supabase-js et Chart.js sont dans `js/vendor/`).
